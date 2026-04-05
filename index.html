@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AR AI | Master Voice Translator</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@900&family=Poppins:wght@300;500&family=Noto+Nastaliq+Urdu&display=swap" rel="stylesheet">
+</head>
+<body>
+
+    <div class="container">
+        <header>
+            <div class="logo">AR <span>AI</span></div>
+            <p>Smart Dual Translator (Audio Fixed)</p>
+        </header>
+
+        <div class="translator-box">
+            <div class="mode-selector">
+                <button id="btnUrEn" class="mode-btn active" onclick="setMode('ur-en')">Roman Urdu ➔ Eng</button>
+                <button id="btnEnUr" class="mode-btn" onclick="setMode('en-ur')">English ➔ Urdu</button>
+            </div>
+
+            <div class="input-section">
+                <label id="inputLabel">Type in Roman Urdu:</label>
+                <div class="textarea-wrapper">
+                    <textarea id="userInput" placeholder="Yahan likhein..."></textarea>
+                    <button id="micBtn" class="mic-icon-btn" onclick="toggleListening()">🎤</button>
+                </div>
+            </div>
+
+            <button class="main-btn" onclick="processTranslation()">CONVERT NOW</button>
+
+            <div class="output-section">
+                <div class="output-header">
+                    <label id="outputLabel">English Translation:</label>
+                    <div class="action-btns">
+                        <button class="icon-btn" onclick="copyText()">📋 Copy</button>
+                    </div>
+                </div>
+                <div class="result-container">
+                    <div id="resultOutput" class="result-box">Translation...</div>
+                    <button id="speakBtn" class="output-speaker-btn" onclick="speakOutput()">🔊</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentMode = 'ur-en';
+        let isListening = false;
+        const synth = window.speechSynthesis;
+
+        function setMode(mode) {
+            currentMode = mode;
+            document.getElementById('btnUrEn').classList.toggle('active', mode === 'ur-en');
+            document.getElementById('btnEnUr').classList.toggle('active', mode === 'en-ur');
+            document.getElementById('inputLabel').innerText = (mode === 'ur-en') ? "Type in Roman Urdu:" : "Type in English:";
+            document.getElementById('outputLabel').innerText = (mode === 'ur-en') ? "English Translation:" : "Urdu Translation:";
+            document.getElementById('resultOutput').style.fontFamily = (mode === 'ur-en') ? "'Poppins', sans-serif" : "'Noto Nastaliq Urdu', serif";
+            document.getElementById('resultOutput').innerText = "Translation...";
+        }
+
+        async function processTranslation() {
+            const text = document.getElementById('userInput').value;
+            const outputDiv = document.getElementById('resultOutput');
+            if (!text) return;
+
+            outputDiv.innerText = "Thinking...";
+            let sl = (currentMode === 'ur-en') ? 'auto' : 'en';
+            let tl = (currentMode === 'ur-en') ? 'en' : 'ur';
+
+            try {
+                const res = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=${tl}&dt=t&q=${encodeURIComponent(text)}`);
+                const data = await res.json();
+                outputDiv.innerText = data[0][0][0];
+            } catch (e) {
+                outputDiv.innerText = "Check Connection!";
+            }
+        }
+
+        // --- FIXED VOICE OUTPUT SYSTEM ---
+        function speakOutput() {
+            const text = document.getElementById('resultOutput').innerText;
+            if (text === "Translation..." || text === "Thinking..." || text === "") return;
+
+            synth.cancel(); // Purani awaz ko pehle band karein
+
+            const utterance = new SpeechSynthesisUtterance(text);
+            
+            if (currentMode === 'ur-en') {
+                utterance.lang = 'en-US'; // English ke liye
+            } else {
+                // Urdu Fix: Aksar browsers Urdu (ur-PK) ki bajaye Hindi (hi-IN) 
+                // engine behtar support karte hain kyunki dono ki awaz milti julti hai.
+                utterance.lang = 'hi-IN'; 
+                utterance.rate = 0.9; // Thora aram se bolega taake samajh aaye
+            }
+
+            synth.speak(utterance);
+        }
+
+        // Mic Function
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const recognition = (SpeechRecognition) ? new SpeechRecognition() : null;
+
+        function toggleListening() {
+            if (!recognition) return;
+            recognition.lang = (currentMode === 'ur-en') ? 'ur-PK' : 'en-US';
+            if (!isListening) {
+                recognition.start();
+                isListening = true;
+                document.getElementById('micBtn').classList.add('recording');
+            } else {
+                recognition.stop();
+                isListening = false;
+                document.getElementById('micBtn').classList.remove('recording');
+            }
+        }
+
+        if (recognition) {
+            recognition.onresult = (e) => { 
+                document.getElementById('userInput').value = e.results[0][0].transcript; 
+                processTranslation(); 
+                isListening = false;
+                document.getElementById('micBtn').classList.remove('recording');
+            };
+        }
+
+        function copyText() { 
+            navigator.clipboard.writeText(document.getElementById('resultOutput').innerText); 
+            alert("Copied!"); 
+        }
+    </script>
+</body>
+</html>
